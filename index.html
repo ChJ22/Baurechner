@@ -181,6 +181,8 @@
     .nav-shopping-row strong{white-space:nowrap;color:#286745}
     .nav-shopping-details{padding:.2rem 0 .4rem .65rem;color:#607368;font-size:.86rem}
     .nav-shopping-details p{margin:.15rem 0}
+    #nav-eps-summary .nav-shopping-row strong{white-space:normal;text-align:right;flex-shrink:0;max-width:48%;overflow-wrap:anywhere}
+    #nav-eps-summary .nav-shopping-details{padding-left:0;text-align:right}
 </style>
 <style>
 .calc-accordion{border:1px solid #d5dfe6;border-radius:13px;margin:12px 0;overflow:hidden;background:var(--card,#fff)}
@@ -203,8 +205,8 @@
         <button type="button" class="nav-tile" data-open-module="cable"><span class="nav-symbol">⌁</span><strong>Elektroleitungen</strong><small>Bereiche, Teilstrecken und Materialbedarf</small><span class="nav-open">Berechnen →</span></button>
         <button type="button" class="nav-tile" id="eps-open"><span class="nav-symbol">▤</span><strong>Außendämmung / WDVS</strong><small>EPS, Kleber, Gewebe, Dübel, Putz und Zubehör</small><span class="nav-open">Berechnen →</span></button>
       </div>
-      <div class="nav-overview"><h2>Materialübersicht</h2><p class="muted" style="font-size:.75rem">Version 09.10.2026 – Einzelmaterial</p><p class="muted">Aktuelle Ergebnisse deiner Rechner – noch ohne getrennte Bauprojekte.</p><div id="nav-wall-summary" class="nav-summary">Noch keine Mauerwerksberechnung vorhanden.</div><div id="nav-cable-summary" class="nav-summary">Noch keine Elektroleitungen erfasst.</div><div id="nav-eps-summary" class="nav-summary">Noch keine Außendämmung berechnet.</div></div>
-      <div class="nav-reset-area"><button type="button" id="reset-all-analysis" class="nav-reset-button">↺ Neue Analyse starten · alle Daten zurücksetzen</button><p class="muted">Löscht die gespeicherten Wände und Elektroleitungsbereiche auf diesem Gerät. Nicht rückgängig zu machen.</p></div>
+      <div class="nav-overview"><h2>Materialübersicht</h2><p class="muted" style="font-size:.75rem">Version 28.12.2026 – WDVS-Materialübersicht</p><p class="muted">Aktuelle Ergebnisse deiner Rechner – noch ohne getrennte Bauprojekte.</p><div id="nav-wall-summary" class="nav-summary">Noch keine Mauerwerksberechnung vorhanden.</div><div id="nav-cable-summary" class="nav-summary">Noch keine Elektroleitungen erfasst.</div><div id="nav-eps-summary" class="nav-summary">Noch keine Außendämmung berechnet.</div></div>
+      <div class="nav-reset-area"><button type="button" id="reset-all-analysis" class="nav-reset-button">↺ Neue Analyse starten · alle Daten zurücksetzen</button><p class="muted">Löscht die gespeicherten Wände, Elektroleitungsbereiche, Außendämmung und Berechnungseinstellungen auf diesem Gerät. Nicht rückgängig zu machen.</p></div>
     </section>
     <div id="module-navigation" hidden><button type="button" id="nav-home" class="nav-back">← Zurück zur Übersicht</button><span id="nav-module-title" class="nav-module-title"></span></div>
     <div class="tabs" role="tablist" aria-label="Rechnerbereich" hidden>
@@ -481,11 +483,13 @@
     }
     document.querySelectorAll('[data-open-module]').forEach(button => button.addEventListener('click', () => showTab(button.dataset.openModule)));
     document.getElementById('reset-all-analysis').addEventListener('click', () => {
-      const message = 'Neue Analyse starten?\n\nAlle gespeicherten Wände und Elektroleitungsbereiche samt Teilstrecken werden auf diesem Gerät gelöscht. Nicht rückgängig zu machen.\n\nMöchtest du wirklich alles zurücksetzen?';
+      const message = 'Neue Analyse starten?\n\nAlle gespeicherten Wände, Elektroleitungsbereiche samt Teilstrecken, Außendämmungsdaten und Berechnungseinstellungen werden auf diesem Gerät gelöscht. Nicht rückgängig zu machen.\n\nMöchtest du wirklich alles zurücksetzen?';
       if (!window.confirm(message)) return;
       try {
         localStorage.removeItem('baurechner-waende-v1');
         localStorage.removeItem('baurechner-elektro-v1');
+        localStorage.removeItem('baurechner-wdvs-v1');
+        localStorage.removeItem('baurechner-waste-settings-v1');
       } catch (error) {
         window.alert('Die gespeicherten Daten konnten nicht vollständig gelöscht werden. Bitte überprüfe die Browsereinstellungen.');
         return;
@@ -1482,7 +1486,7 @@ const specs=[
 ['glueRate','Kleberverbrauch (kg/m²)',5],
 
 ['cornerLength','Eckschutzschienen gesamt (m)',0],['cornerBar','Eckschutzschiene je Stück (m)',2.5],['baseLength','Sockelprofil gesamt (m)',0],['baseBar','Sockelprofil je Stück (m)',2.5],['windowLength','Fensteranschlussprofile gesamt (m)',0],['windowBar','Fensterprofil je Stück (m)',2.5]];
-let state;try{state=JSON.parse(localStorage.getItem(key)||'null')}catch(e){};if(!state||typeof state!=='object'||!Array.isArray(state.walls))state={walls:[{name:'Wand 1',length:5,height1:3,height2:2.7}],openings:[],values:{}};
+let state;try{state=JSON.parse(localStorage.getItem(key)||'null')}catch(e){};if(!state||typeof state!=='object'||!Array.isArray(state.walls))state={walls:[],openings:[],values:{}};
 if(!Array.isArray(state.openings))state.openings=[];
 if(!state.values||typeof state.values!=='object'||Array.isArray(state.values))state.values={};
 const $=id=>document.getElementById(id),num=v=>Math.max(0,Number(String(v).replace(',','.'))||0),v=id=>num(state.values[id]??(id==='mortarBag'?25:specs.find(x=>x[0]===id)?.[2]??0)),ceil=(a,b)=>b>0?Math.ceil(a/b):0,fmt=n=>Number(n).toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -1703,6 +1707,32 @@ $('eps-import-walls').addEventListener('click',()=>{
   $('eps-import-status').textContent=valid.length+' Wand/Wände und '+state.openings.length+' Öffnung(en) übernommen. Bitte Außenmaße und Öffnungen prüfen; die Dämmparameter wurden nicht verändert.';
 });
 $('eps-add-wall').onclick=()=>{state.walls.push({name:'Wand '+(state.walls.length+1),length:0,height1:0,height2:0});save();renderLines('walls');calculate()};$('eps-add-opening').onclick=()=>{state.openings.push({name:'Fenster / Tür',width:0,height:0,count:1});save();renderLines('openings');calculate()};
+function renderEpsSummary(net,items,meshValid){
+ const summary=$('nav-eps-summary');
+ summary.replaceChildren();
+ const heading=document.createElement('strong');
+ heading.textContent='▤ Außendämmung / WDVS';
+ summary.append(heading);
+ const active=state.walls.some(w=>num(w.length)>0&&(num(w.height1)+num(w.height2))>0)||items.some(item=>item[1]>0);
+ if(!active){
+  const empty=document.createElement('p');empty.textContent='Noch keine Außendämmung berechnet.';summary.append(empty);return;
+ }
+ const section=document.createElement('section');section.className='nav-shopping-group';
+ const title=document.createElement('h4');title.textContent='Materialbedarf und Einkauf';section.append(title);summary.append(section);
+ const addRow=(name,amount,purchase)=>{
+  const row=document.createElement('div');row.className='nav-shopping-row';
+  const label=document.createElement('span');label.textContent=name;
+  const quantity=document.createElement('strong');quantity.textContent=amount;row.append(label,quantity);section.append(row);
+  if(purchase){const details=document.createElement('div');details.className='nav-shopping-details';details.textContent='Einkauf: '+purchase;section.append(details);}
+ };
+ addRow('Dämmfläche (netto)',fmt(net)+' m²');
+ for(const item of items){
+  const [name,amount,unit,packs,packUnit]=item;
+  const invalid=name==='Armierungsgewebe'&&!meshValid;
+  addRow(name,invalid?'Nicht berechenbar':fmt(amount)+' '+unit,invalid?'Rollenmaße / Überlappung prüfen':packs===null?null:fmt(packs)+' '+packUnit);
+ }
+ const note=document.createElement('p');note.className='muted';note.textContent='Richtwerte aus dem WDVS-Rechner; System- und Herstellerangaben beachten.';summary.append(note);
+}
 let clipboard='';function calculate(){let gross=state.walls.reduce((s,w)=>s+num(w.length)*(num(w.height1)+num(w.height2))/2,0),open=state.openings.reduce((s,o)=>s+num(o.width)*num(o.height)*num(o.count),0),net=Math.max(0,gross-open),boards=ceil(net*(1+v('waste')/100),v('boardL')*v('boardW')/10000);
 let glueRate=currentGlueRate();
 syncGlueRateControl();syncGlueBag();syncArmControls();syncPrimerControls();syncPlasterControls();syncDowelControls();syncMeshControls();
@@ -1714,11 +1744,12 @@ const dowelsPerBoard=state.dowelMode==='custom'?state.dowelsPerBoard:DOWEL_DEFAU
 const dowels=installedBoards*dowelsPerBoard;
 const mesh=meshNeeds(net);
 let items=[['EPS-Platten',boards,'Stück',null,''],[state.glueMaterial==='mineral'?'Mineralischer Klebemörtel':'Styroporkleber (EPS-Kleber)',net*glueRate,'kg',ceil(net*glueRate,v('mortarBag')),'Säcke'],['Armierungsmörtel',net*armTotalRate(),'kg',ceil(net*armTotalRate(),armBagValue()),'Säcke'],['Armierungsgewebe',mesh.valid?mesh.total:0,'m²',mesh.valid?mesh.rolls:null,'Rollen'],['Dämmstoffdübel',dowels,'Stück',null,''],['Putzgrund',net*primerRate()*(1+state.primerReserve/100),'kg',primerBucketSize()>0?ceil(net*primerRate()*(1+state.primerReserve/100),primerBucketSize()):null,'Gebinde'],[plasterData().name+' ('+fmt(plasterData().grain)+' mm)',net*plasterData().rate*(1+state.plasterReserve/100),'kg',plasterPackSize()>0?ceil(net*plasterData().rate*(1+state.plasterReserve/100),plasterPackSize()):null,plasterData().kind],['Eckschutzschienen',v('cornerLength'),'m',ceil(v('cornerLength'),v('cornerBar')),'Stück'],['Sockelprofile',v('baseLength'),'m',ceil(v('baseLength'),v('baseBar')),'Stück'],['Fensteranschlussprofile',v('windowLength'),'m',ceil(v('windowLength'),v('windowBar')),'Stück']];
-let rows=items.map(x=>`<tr><td>${x[0]}</td><td>${fmt(x[1])} ${x[2]}</td><td>${x[3]===null?'—':x[3]+' '+x[4]}</td></tr>`).join('');$('eps-results').innerHTML=`<p><strong>Bruttofläche:</strong> ${fmt(gross)} m² · <strong>Öffnungen:</strong> ${fmt(open)} m² · <strong>Nettofläche:</strong> ${fmt(net)} m²</p><p><strong>Dämmstärke:</strong> ${fmt(v('thickness'))} cm</p><table class="eps-table"><thead><tr><th>Material</th><th>Bedarf</th><th>Einkauf</th></tr></thead><tbody>${rows}</tbody></table><p class="muted">Dübel: ${installedBoards} rechnerisch belegte Platten × ${dowelsPerBoard} Dübel/Platte = ${dowels} Stück (ohne Verschnittplatten). Gewebe: ${mesh.valid?`${fmt(mesh.layers)} Lage(n), ${fmt(mesh.overlap)} cm Überlappung, ${fmt(mesh.reserve)} % Reserve, ${fmt(mesh.extra)} m² zusätzliche Armierung`:'ungültige Rollenbreite oder Überlappung – bitte korrigieren'}. Keine automatische Prüfung von WDVS-Systemzulassung, Dübelbemessung oder Brandschutz.</p>`;
-clipboard=`Außendämmung / WDVS\nNettofläche: ${fmt(net)} m²\n`+items.map(x=>`${x[0]}: ${fmt(x[1])} ${x[2]} / ${x[3]===null?'':`Einkauf: ${x[3]} ${x[4]}`}`).join('\n');$('nav-eps-summary').textContent=`▤ Außendämmung: ${fmt(net)} m² · ${boards} EPS-Platten`;}
+const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rows=items.map(x=>`<tr><td>${escapeText(x[0])}</td><td>${fmt(x[1])} ${x[2]}</td><td>${x[3]===null?'—':x[3]+' '+x[4]}</td></tr>`).join('');$('eps-results').innerHTML=`<p><strong>Bruttofläche:</strong> ${fmt(gross)} m² · <strong>Öffnungen:</strong> ${fmt(open)} m² · <strong>Nettofläche:</strong> ${fmt(net)} m²</p><p><strong>Dämmstärke:</strong> ${fmt(v('thickness'))} cm</p><table class="eps-table"><thead><tr><th>Material</th><th>Bedarf</th><th>Einkauf</th></tr></thead><tbody>${rows}</tbody></table><p class="muted">Dübel: ${installedBoards} rechnerisch belegte Platten × ${dowelsPerBoard} Dübel/Platte = ${dowels} Stück (ohne Verschnittplatten). Gewebe: ${mesh.valid?`${fmt(mesh.layers)} Lage(n), ${fmt(mesh.overlap)} cm Überlappung, ${fmt(mesh.reserve)} % Reserve, ${fmt(mesh.extra)} m² zusätzliche Armierung`:'ungültige Rollenbreite oder Überlappung – bitte korrigieren'}. Keine automatische Prüfung von WDVS-Systemzulassung, Dübelbemessung oder Brandschutz.</p>`;
+clipboard=`Außendämmung / WDVS\nNettofläche: ${fmt(net)} m²\n`+items.map(x=>`${x[0]}: ${fmt(x[1])} ${x[2]} / ${x[3]===null?'':`Einkauf: ${x[3]} ${x[4]}`}`).join('\n');renderEpsSummary(net,items,mesh.valid);}
 $('eps-copy').onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(clipboard).then(()=>{$('eps-copy').textContent='Kopiert ✓'}).catch(()=>{prompt('Materialliste kopieren:',clipboard)});else prompt('Materialliste kopieren:',clipboard)};
 $('eps-open').addEventListener('click',()=>{ $('dashboard').hidden=true;$('module-navigation').hidden=false;$('nav-module-title').textContent='Außendämmung / WDVS';$('wall').hidden=true;$('cable').hidden=true;$('eps-panel').hidden=false;document.querySelector('.tabs').hidden=true;window.scrollTo(0,0)});
-document.querySelectorAll('[data-open-module]').forEach(b=>b.addEventListener('click',()=>{$('eps-panel').hidden=true}));$('nav-home').addEventListener('click',()=>{$('eps-panel').hidden=true});$('reset-all-analysis').addEventListener('click',()=>{localStorage.removeItem(key);state={walls:[],openings:[],values:{},glueMode:'standard',cutShare:0,armMode:'standard'};$('eps-glue-mode').value='standard';state.glueMaterial='eps';state.glueMethod='rand';state.glueCustomRates={};state.dowelMode='standard';state.dowelsPerBoard=4;$('eps-glue-material').value='eps';$('eps-glue-method').value='rand';glueRateInput.value=GLUE_DEFAULTS.rand;state.values.armLayerMm=4;state.values.armPerMm=1.4;armLayer.value=4;state.meshMode='standard';Object.assign(state.values,meshDefaults);$('eps-mesh-mode').value='standard';for(const [id,elementId] of Object.entries(meshIds))$(elementId).value=state.values[id];for(const [id,label,def] of specs){const container=$(['boardL','boardW','thickness','waste'].includes(id)?'eps-board-fields':['cornerLength','cornerBar','baseLength','baseBar','windowLength','windowBar'].includes(id)?'eps-accessory-fields':id==='glueRate'?'eps-glue-rate-field':'eps-material-fields');const input=[...container.querySelectorAll('label')].find(el=>el.firstChild?.textContent===label)?.querySelector('input');if(input&&id!=='glueRate')input.value=def;}state.plasterProfile='silicone-2';state.plasterPack='25';state.plasterReserve=5;state.plasterCustomName='Eigener Oberputz';state.plasterCustomGrain=2.5;state.plasterCustomRate=3.5;state.plasterCustomKind='Eimer';state.plasterCustomPack=25;for(const [id,value] of [['eps-plaster-custom-name',state.plasterCustomName],['eps-plaster-custom-grain',state.plasterCustomGrain],['eps-plaster-custom-rate',state.plasterCustomRate],['eps-plaster-custom-kind',state.plasterCustomKind],['eps-plaster-pack-custom',state.plasterCustomPack]])$(id).value=value;state.primerProfile='normal';state.primerBucketChoice='20';state.primerReserve=5;state.values.primerCustomRate=0.25;state.values.primerCustomBucket=20;syncPrimerControls();state.glueBagCustom=false;state.armBagCustom=false;state.values.mortarBag=25;state.values.armBag=25;syncGlueBag();syncArmControls();syncDowelControls();syncMeshControls();renderLines('walls');renderLines('openings');calculate()});renderLines('walls');renderLines('openings');calculate();
+document.querySelectorAll('[data-open-module]').forEach(b=>b.addEventListener('click',()=>{$('eps-panel').hidden=true}));$('nav-home').addEventListener('click',()=>{$('eps-panel').hidden=true});renderLines('walls');renderLines('openings');calculate();
 })();
 </script>
 <script>
